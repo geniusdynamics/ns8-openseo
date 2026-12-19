@@ -20,11 +20,12 @@ reponame="openseo"
 # renovate: datasource=docker packageName=ghcr.io/every-app/open-seo-standalone
 OPENSEO_VERSION=0.1.36
 # renovate: datasource=docker packageName=docker.io/library/nginx
-NGINX_VERSION=1.30-alpine
+# Latest stable (even-numbered) nginx line; 1.31 is mainline.
+NGINX_VERSION=1.30.9-alpine
 # renovate: datasource=docker packageName=docker.io/rustfs/rustfs
-RUSTFS_VERSION=1.0.3
-# Multi-arch manifest list digest pinned by the upstream standalone setup.
-RUSTFS_DIGEST=sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
+RUSTFS_VERSION=1.1.0
+# Multi-arch manifest list digest of the pinned tag.
+RUSTFS_DIGEST=sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.36.0
