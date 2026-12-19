@@ -1,15 +1,18 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# If the control reaches this step, the service can be enabled and started
-
 set -e
-
-# Redirect any output to the journal (stderr)
 exec 1>&2
+umask 077
 
-systemctl --user try-restart kickstart.service
+# Regenerate the container env files: a new release may add variables.
+if [ -f passwords.env ]; then
+    python3 "${AGENT_INSTALL_DIR}/bin/render-config" >/dev/null || true
+fi
+
+systemctl --user daemon-reload
+systemctl --user try-restart openseo.service

@@ -1,0 +1,41 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# celld runtime: runs the OpenSEO Worker code, creates the S3 bucket and
+# serves the app on 8080 (internal management API on 8081).
+#
+
+[Unit]
+Description=OpenSEO runtime (celld)
+StartLimitIntervalSec=0
+BindsTo=openseo.service
+After=openseo.service openseo-storage.service
+Requires=openseo-storage.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+# Wait for RustFS before run.sh creates the bucket.
+ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do /usr/bin/podman exec openseo-storage curl -fsS --max-time 3 http://localhost:9000/health >/dev/null 2>&1 && exit 0; sleep 1; done; echo "RustFS did not become healthy" >&2; exit 1'
+ExecStartPre=/bin/rm -f %t/openseo-runtime.pid %t/openseo-runtime.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/openseo-runtime.pid \
+    --cidfile %t/openseo-runtime.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openseo.pod-id --replace -d --name openseo-runtime \
+    --memory=2g \
+    --env-file=%S/state/runtime.env \
+    --volume openseo-runtime:/data:Z \
+    --volume openseo-config:/config:ro,z \
+    ${OPEN_SEO_STANDALONE_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/openseo-runtime.ctr-id -t 60
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/openseo-runtime.ctr-id
+PIDFile=%t/openseo-runtime.pid
+Type=forking
+SyslogIdentifier=%N
+
+[Install]
+WantedBy=default.target

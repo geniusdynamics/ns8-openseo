@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Validate and store the OpenSEO settings.
+#
+# Non-secret settings go to the module environment (state/environment,
+# mirrored into Redis by the agent). Credentials and the object-storage keys
+# go only to state/passwords.env (0600). The container env files are then
+# regenerated from both sources.
+
+import json
+import os
+import sys
+
+import agent
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import openseo_conf as conf  # noqa: E402
+
+data = json.load(sys.stdin)
+current_env = conf.load_environment()
+current_secrets = conf.load_secrets()
+result = conf.build_config(data, current_env, current_secrets)
+
+if result["errors"]:
+    agent.set_status("validation-failed")
+    json.dump(result["errors"], fp=sys.stdout)
+    sys.exit(2)
+
+conf.write_envfile(conf.state_dir() / "passwords.env", result["secrets"])
+agent.mset_env(result["env_updates"])
+conf.render_container_envfiles()
+
+print(
+    "OpenSEO configured: host=%s auth_mode=%s lets_encrypt=%s http2https=%s"
+    % (
+        result["env_updates"]["TRAEFIK_HOST"],
+        result["env_updates"]["AUTH_MODE"],
+        result["env_updates"]["TRAEFIK_LETS_ENCRYPT"],
+        result["env_updates"]["TRAEFIK_HTTP2HTTPS"],
+    ),
+    file=sys.stderr,
+)

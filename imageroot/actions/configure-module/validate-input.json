@@ -1,24 +1,39 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure openseo",
+    "$id": "http://nethserver.org/json-schema/task/input/openseo/configure-module",
+    "description": "Configure an NS8 OpenSEO instance",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "seo.example.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "auth_mode": "password",
+            "dataforseo_api_key": "bG9naW46cGFzc3dvcmQ=",
+            "treg_api_token": "",
+            "openrouter_api_key": "",
+            "openrouter_base_url": "",
+            "openrouter_model": "",
+            "google_client_id": "",
+            "google_client_secret": "",
+            "context_api_key": "",
+            "google_maps_api_key": "",
+            "crawler_access_secret": "",
+            "cloro_api_key": "",
+            "serp_provider": "",
+            "clear_secrets": []
         }
     ],
     "type": "object",
     "required": [
         "host"
     ],
+    "additionalProperties": false,
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "hostname",
+            "description": "Host name for the application, like 'seo.example.org'",
+            "format": "idn-hostname",
             "pattern": "\\."
         },
         "lets_encrypt": {
@@ -30,6 +45,78 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "auth_mode": {
+            "type": "string",
+            "enum": ["password", "local_noauth"],
+            "default": "password",
+            "description": "password: email and password accounts; local_noauth: no sign-in, only for private networks"
+        },
+        "dataforseo_api_key": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Base64 of the DataForSEO login:password. Leave empty to keep the saved value."
+        },
+        "treg_api_token": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "treg.to API token, as an alternative to the DataForSEO key"
+        },
+        "openrouter_api_key": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "openrouter_base_url": {
+            "type": "string",
+            "maxLength": 255
+        },
+        "openrouter_model": {
+            "type": "string",
+            "maxLength": 255
+        },
+        "google_client_id": {
+            "type": "string",
+            "maxLength": 255
+        },
+        "google_client_secret": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "context_api_key": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "google_maps_api_key": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "crawler_access_secret": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "cloro_api_key": {
+            "type": "string",
+            "maxLength": 1024
+        },
+        "serp_provider": {
+            "type": "string",
+            "maxLength": 32
+        },
+        "clear_secrets": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "enum": [
+                    "dataforseo_api_key",
+                    "treg_api_token",
+                    "openrouter_api_key",
+                    "google_client_secret",
+                    "context_api_key",
+                    "google_maps_api_key",
+                    "crawler_access_secret",
+                    "cloro_api_key"
+                ]
+            }
         }
     }
 }

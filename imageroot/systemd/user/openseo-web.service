@@ -1,0 +1,36 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# nginx frontend: the only published port of the pod, proxying to the celld
+# runtime. Its configuration is written by the init container in the
+# openseo-web-config volume.
+#
+
+[Unit]
+Description=OpenSEO web frontend (nginx)
+BindsTo=openseo.service
+After=openseo.service openseo-init.service openseo-crawl.service
+Requires=openseo-init.service openseo-crawl.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/openseo-web.pid %t/openseo-web.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/openseo-web.pid \
+    --cidfile %t/openseo-web.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openseo.pod-id --replace -d --name openseo-web \
+    --volume openseo-web-config:/etc/nginx/conf.d:ro,z,nocopy \
+    ${NGINX_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/openseo-web.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/openseo-web.ctr-id
+PIDFile=%t/openseo-web.pid
+Type=forking
+SyslogIdentifier=%N
+
+[Install]
+WantedBy=default.target

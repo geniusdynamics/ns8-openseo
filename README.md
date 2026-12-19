@@ -1,172 +1,205 @@
-# ns8-kickstart
+# ns8-openseo
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+[OpenSEO](https://github.com/every-app/open-seo) module for [NethServer 8](https://github.com/NethServer/ns8-core):
+an open source SEO tool (keyword research, rank tracking, competitor insights, backlinks, site
+audits, AI visibility) with an MCP server for AI agents, running entirely inside your own cluster.
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-kickstart/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
+Each NS8 instance runs the upstream standalone stack in one pod, isolated under its own Linux user:
+no external database service, no root, no exposed port other than the nginx frontend reached by
+Traefik.
 
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
+## Features
 
-1. Rename some references inside the repo:
-   ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//') &&
-   git mv imageroot/systemd/user/kickstart.service imageroot/systemd/user/${modulename}.service &&
-   git mv imageroot/systemd/user/kickstart-app.service imageroot/systemd/user/${modulename}-app.service && 
-   git mv tests/kickstart.robot tests/${modulename}.robot &&
-   sed -i "s/kickstart/${modulename}/g" $(find .github/ * -type f) &&
-   git commit -a -m "Repository initialization"
-   ```
+- **Rootless, multi-instance**: install or clone the module on any node; every instance has its own
+  Podman storage, volumes, secrets and web port.
+- **Upstream standalone stack**: RustFS (S3 storage), the celld runtime running the OpenSEO Worker
+  code, a one-shot init container (secrets, deployment, migrations), the crawl gateway and nginx.
+- **Traefik integration**: automatic HTTPS route with optional Let's Encrypt certificate.
+- **Two sign-in modes**: email/password accounts (default) or no sign-in for private networks.
+- **Secrets never in Redis**: API keys and storage credentials live in a 0600 file; the UI only
+  reports whether a value is saved.
+- **Consistent backups**: the app is stopped during the NS8 backup and started again afterward.
+- **Optional provider integrations**: DataForSEO (or treg), OpenRouter, Google Search Console and
+  Analytics, Context rendering, Google Maps, Cloro SERP.
 
-1. Edit this `README.md` file, by replacing this section with your module
-   description
+## Requirements
 
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
-
-1. Commit and push your local changes
+- NethServer 8 core **3.20.1 or newer**, `amd64` or `arm64`.
+- At least **4 GiB of RAM** free on the node (the runtime container is limited to 2 GiB, the whole
+  stack typically uses 1-2 GiB).
+- A kernel with **4 KiB memory pages** (`getconf PAGESIZE` must print 4096). Raspberry Pi 5's
+  default 16 KiB kernel is not supported by celld; see the upstream troubleshooting notes.
+- Outbound HTTPS access for DataForSEO, OpenRouter and Google when those features are used.
 
 ## Install
 
-Instantiate the module with:
+From the Software Center, search for **OpenSEO**, click **Install** and choose the node.
+Repeat Install (or Clone) to run several instances in parallel.
 
-    add-module ghcr.io/nethserver/kickstart:latest 1
+From the CLI:
 
-The output of the command will return the instance name.
-Output example:
-
-    {"module_id": "kickstart1", "image_name": "kickstart", "image_url": "ghcr.io/nethserver/kickstart:latest"}
+```bash
+add-module ghcr.io/geniusdynamics/openseo:latest 1
+```
 
 ## Configure
 
-Let's assume that the mattermost instance is named `kickstart1`.
+### UI
 
-Launch `configure-module`, by setting the following parameters:
-- `host`: a fully qualified domain name for the application
-- `http2https`: enable or disable HTTP to HTTPS redirection (true/false)
-- `lets_encrypt`: enable or disable Let's Encrypt certificate (true/false)
+Open the instance **Settings** page and set:
 
+- **Hostname**: the public FQDN (`seo.example.org`), used for the Traefik route and for sign-in links.
+- **Let's Encrypt** and **Force HTTPS**.
+- **Sign-in**: email/password accounts (recommended) or no sign-in (private networks only).
+- Optional provider credentials (see below). Saved values are kept when the field is left empty;
+  use **Remove the saved value** to delete one.
 
-Example:
+### CLI
 
-```
-api-cli run configure-module --agent module/kickstart1 --data - <<EOF
-{
-  "host": "kickstart.domain.com",
+```bash
+api-cli run module/openseo1/configure-module --data '{
+  "host": "seo.example.org",
   "http2https": true,
-  "lets_encrypt": false
-}
-EOF
+  "lets_encrypt": true,
+  "auth_mode": "password",
+  "dataforseo_api_key": "BASE64_OF_LOGIN:PASSWORD"
+}'
 ```
 
-The above command will:
-- start and configure the kickstart instance
-- configure a virtual host for trafik to access the instance
+Read back the non-secret configuration:
 
-## Get the configuration
-You can retrieve the configuration with
-
-```
-api-cli run get-configuration --agent module/kickstart1
+```bash
+api-cli run module/openseo1/get-configuration --data '{}'
 ```
 
-## Uninstall
+No API key is required to start: OpenSEO runs and the SEO data features stay disabled until a
+DataForSEO key (or treg token) is saved.
 
-To uninstall the instance:
+## Provider credentials
 
-    remove-module --no-preserve kickstart1
+| Setting | Purpose |
+| :--- | :--- |
+| DataForSEO API key | Base64 of `login:password` (`printf 'email:password' \| base64`), not the dashboard API key. Keyword, backlink, rank and audit data. |
+| treg.to API token | Alternative to a DataForSEO account: the same data bought per call. |
+| OpenRouter API key | Website research and AI prompt suggestions. |
+| Google client ID / secret | Search Console and Analytics linking. Register your own OAuth app with redirect URLs `https://HOST/api/gsc/oauth/callback` and `https://HOST/api/ga4/oauth/callback`. |
+| Context API key | JavaScript rendering for audits and web research. |
+| Google Maps API key | Map for Local SEO. |
+| Crawler access secret | At least 32 random characters; encrypts saved Shopify crawler signatures. |
+| Cloro API key + SERP provider | Google organic SERP data (`serp_provider: cloro`). |
+
+### Upstream compose mapping
+
+Every user-facing variable of the upstream `compose.yaml` / standalone compose is configured from
+the Settings page (or the equivalent `configure-module` fields):
+
+| Upstream variable | Where it is set |
+| :--- | :--- |
+| `AUTH_MODE` | Sign-in section |
+| `DATAFORSEO_API_KEY`, `TREG_API_TOKEN` | SEO data providers |
+| `CLORO_API_KEY`, `SERP_PROVIDER` | SEO data providers |
+| `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `OPENROUTER_MODEL` | AI features |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_MAPS_API_KEY` | Google integrations |
+| `CONTEXT_API_KEY`, `CRAWLER_ACCESS_SECRET` | Rendering and crawling |
+| `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `RUSTFS_*`, `AWS_*`, `S3_ENDPOINT`, `CELLD_BUCKET` | Generated/passed internally by the module |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Generated by init / derived from the hostname |
+| `PORT`, `OPENSEO_IMAGE`, `RUST_LOG`, `CELLD_*` limits | Fixed by the module (nginx port 80, pinned image, tuned runtime) |
+| `ALLOWED_HOST`, `DO_NOT_TRACK`, `OPENSEO_TELEMETRY_DISABLED`, `CLOUDFLARE_INCLUDE_PROCESS_ENV`, `VITE_SHOW_DEVTOOLS` | Legacy single-container/Cloudflare settings; the standalone runtime does not use them (telemetry is disabled in its generated config) |
+
+## Accounts
+
+With the default sign-in mode, the **first visitor creates the administrator account** by opening the
+web app. Registration then closes; teammates join from invitation links copied in Team settings
+(there is no email delivery, send the link yourself).
+
+Create a user or reset a password from a terminal on the node:
+
+```bash
+read -rs -p 'New password: ' password; echo
+printf '%s\n' "$password" | runagent -m openseo1 podman exec -i openseo-runtime \
+    node /opt/standalone/admin.mjs reset-password user@example.org
+unset password
+```
+
+`create-user user@example.org 'Full Name'` works the same way (see
+`node /opt/standalone/admin.mjs` for usage).
+
+## MCP and agent skills
+
+MCP clients connect to `https://HOST/mcp` and sign in with an OpenSEO account, or with an API key
+created in Settings. See the upstream [MCP documentation](https://openseo.so/docs/mcp).
+
+## Backup and restore
+
+NS8 backups include:
+
+- `state/passwords.env` (provider credentials and storage keys, 0600);
+- the `openseo-storage` volume (the celld S3 bucket: database, files, projects, history);
+- the `openseo-config` volume (generated app secrets in `secrets.json` and the deployed app).
+
+The `openseo-runtime` and `openseo-web-config` volumes and the generated container env files are
+not backed up: they are caches or are regenerated at start. The module stops the app before the
+backup reads the volumes and starts it again afterward.
+
+Restore from the Software Center backup page (or `cluster/restore-module`). Let's Encrypt is not
+requested again automatically after a restore; re-enable it in Settings if needed.
 
 ## Update
 
-To Update the instance:
+Update from the Software Center, or:
 
-    api-cli run update-module --data '{"module_url":"ghcr.io/nethserver/kickstart:latest","instances":["kickstart1"],"force":true}'
-
-## Smarthost setting discovery
-
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-kickstart starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
-
-Furthermore if smarthost setup is changed when kickstart is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
-
-See also the `systemd/user/kickstart.service` file.
-
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
-
-## Debug
-
-some CLI are needed to debug
-
-- The module runs under an agent that initiate a lot of environment variables (in /home/kickstart1/.config/state), it could be nice to verify them
-on the root terminal
-
-    `runagent -m kickstart1 env`
-
-- you can become runagent for testing scripts and initiate all environment variables
-  
-    `runagent -m kickstart1`
-
- the path become : 
-```
-    echo $PATH
-    /home/kickstart1/.config/bin:/usr/local/agent/pyenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/usr/
+```bash
+api-cli run update-module --data '{"module_url":"ghcr.io/geniusdynamics/openseo:latest","instances":["openseo1"],"force":true}'
 ```
 
-- if you want to debug a container or see environment inside
- `runagent -m kickstart1`
- ```
-podman ps
-CONTAINER ID  IMAGE                                      COMMAND               CREATED        STATUS        PORTS                    NAMES
-d292c6ff28e9  localhost/podman-pause:4.6.1-1702418000                          9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  80b8de25945f-infra
-d8df02bf6f4a  docker.io/library/postgres:15.5-alpine3.19          --character-set-s...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  postgresql-app
-9e58e5bd676f  docker.io/library/nginx:stable-alpine3.17  nginx -g daemon o...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  kickstart-app
+The update hook restarts the pod; the init container reapplies the deployment and pending
+database migrations. Make a backup first: going back to an older image does not undo migrations.
+
+## Operations
+
+```bash
+# service state of the pod and containers
+runagent -m openseo1 systemctl --user status openseo.service
+
+# logs: pod, init (migrations) and runtime
+journalctl --user -u openseo.service -f
+journalctl --user -u openseo-init.service -b
+
+# health check
+curl -fsS http://127.0.0.1:$(runagent -m openseo1 printenv TCP_PORT)/api/health
+
+# remove the instance
+remove-module --no-preserve openseo1
 ```
 
-you can see what environment variable is inside the container
+The first start can take a few minutes while the init container applies migrations.
+
+## Security
+
+- Use the default email/password mode whenever the app is reachable from the internet.
+  `local_noauth` gives full administrator access to anyone who can reach the address; use it only on a
+  private network or behind your own authenticating proxy.
+- Credentials are stored in 0600 files on the node, never in Redis or in the UI. Backups contain them:
+  protect the backup repository.
+- Run the module on a trusted node; workflows and MCP clients inside OpenSEO run with the app's
+  privileges.
+
+## Development and testing
+
+```bash
+# unit tests of the settings model (stdlib only)
+python3 -m unittest discover -s tests/unit -v
+
+# Robot suite syntax
+robot --dryrun --output NONE --report NONE --log NONE tests/*.robot
+
+# local quality gate
+node ../ns8-agent-skills/scripts/ns8-gate.mjs --root .
 ```
-podman exec  kickstart-app env
-TERM=xterm
-container=podman
-NGINX_VERSION=1.24.0
-PKG_RELEASE=1
-NJS_VERSION=0.7.12
-NGINX_IMAGE=docker.io/nginx:stable-alpine3.17
-CONFIG_DATABASE_URI="postgresql://postgres:Nethesis,1234@127.0.0.1:5432/toto"
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-HOME=/root
-```
 
-you can run a shell inside the container
+The QEMU CI suite installs the module, checks defaults and validation, configures it, waits for the
+app health endpoint, verifies secret isolation, runs a backup/restore cycle and removes the module.
 
-```
-podman exec -ti   kickstart-app sh
-/ # 
-```
-## Testing
+## License
 
-Test the module using the `test-module.sh` script:
-
-
-    ./test-module.sh <NODE_ADDR> ghcr.io/nethserver/kickstart:latest
-
-The tests are made using [Robot Framework](https://robotframework.org/)
-
-## UI translation
-
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/continuous.html#github-setup) to your repository
-- add your repository to [hosted.weblate.org]((https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+GPL-3.0-or-later for this module. OpenSEO is MIT licensed and distributed in its own images.

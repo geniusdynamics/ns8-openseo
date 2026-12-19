@@ -1,82 +1,83 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Terminate on error
+# The module image contains imageroot/ and the built Vue UI. Its
+# org.nethserver.images label lists the three workload images:
+# - open-seo-standalone (celld runtime, init, crawl gateway)
+# - nginx (the only published port)
+# - rustfs (S3-compatible storage for celld)
+
 set -e
 
-# Prepare variables for later use
 images=()
-# The image will be pushed to GitHub container registry
-repobase="${REPOBASE:-ghcr.io/nethserver}"
-# Configure the image name
-reponame="kickstart"
+repobase="${REPOBASE:-ghcr.io/geniusdynamics}"
+reponame="openseo"
+
+# renovate: datasource=docker packageName=ghcr.io/every-app/open-seo-standalone
+OPENSEO_VERSION=0.1.36
+# renovate: datasource=docker packageName=docker.io/library/nginx
+NGINX_VERSION=1.30-alpine
+# renovate: datasource=docker packageName=docker.io/rustfs/rustfs
+RUSTFS_VERSION=1.0.3
+# Multi-arch manifest list digest pinned by the upstream standalone setup.
+RUSTFS_DIGEST=sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.36.0
 
-# Create a new empty container image
 container=$(buildah from scratch)
 
-# Reuse existing nodebuilder-kickstart container, to speed up builds
-if ! buildah containers --format "{{.ContainerName}}" | grep -q nodebuilder-kickstart; then
+if ! buildah containers --format "{{.ContainerName}}" | grep -q nodebuilder-openseo; then
     echo "Pulling NodeJS runtime..."
-    buildah from --name nodebuilder-kickstart -v "${PWD}:/usr/src:Z" docker.io/library/node:26.13.1-slim
-    buildah run nodebuilder-kickstart sh -c "npm install -g corepack@${corepack_version} && corepack enable"
+    buildah from --name nodebuilder-openseo -v "${PWD}:/usr/src:Z" docker.io/library/node:26.13.1-slim
+    buildah run nodebuilder-openseo sh -c "npm install -g corepack@${corepack_version} && corepack enable"
 fi
 
 echo "Build static UI files with node..."
 buildah run \
     --workingdir=/usr/src/ui \
     --env="NODE_OPTIONS=--openssl-legacy-provider" \
-    nodebuilder-kickstart \
+    nodebuilder-openseo \
     sh -c "yarn install && yarn build"
+
+# Normalize executable bits and keep local bytecode out of the module image.
+find imageroot -name "__pycache__" -type d -exec rm -rf {} +
+find imageroot -name "*.pyc" -delete
+find imageroot -type f -exec sed -i 's/\r$//' {} +
+shopt -s nullglob
+chmod +x imageroot/actions/*/[0-9]* imageroot/bin/* imageroot/update-module.d/*
 
 # Add imageroot directory to the container image
 buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui/dist /ui
-# Setup the entrypoint, ask to reserve one TCP port with the label and set a rootless container
-# Select you image(s) with the label org.nethserver.images
-# ghcr.io/xxxxx is the GitHub container registry or your own registry or docker.io for Docker Hub
-# The image tag is set to latest by default, but can be overridden with the IMAGETAG environment variable
-# --label="org.nethserver.images=docker.io/mariadb:13.0.2 docker.io/roundcube/roundcubemail:1.6.19-apache"
-# rootfull=0 === rootless container
-# tcp-ports-demand=1 number of tcp Port to reserve , 1 is the minimum, can be udp or tcp
+
+# rootfull=0: rootless module. tcp-ports-demand=1: the nginx port reached by
+# Traefik. volumes: persistent app data, secrets and caches (see
+# imageroot/etc/state-include.conf).
 buildah config --entrypoint=/ \
     --label="org.nethserver.authorizations=traefik@node:routeadm" \
     --label="org.nethserver.tcp-ports-demand=1" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.20.1" \
-    --label="org.nethserver.images=docker.io/postgres:17.11-alpine docker.io/nginx:1.31.8-alpine" \
+    --label="org.nethserver.volumes=openseo-storage openseo-runtime openseo-config openseo-web-config" \
+    --label="org.nethserver.images=docker.io/rustfs/rustfs:${RUSTFS_VERSION}@${RUSTFS_DIGEST} docker.io/library/nginx:${NGINX_VERSION} ghcr.io/every-app/open-seo-standalone:${OPENSEO_VERSION}" \
     "${container}"
-# Commit the image
-buildah commit "${container}" "${repobase}/${reponame}"
 
-# Append the image URL to the images array
+buildah commit "${container}" "${repobase}/${reponame}"
+buildah rm "${container}"
+
 images+=("${repobase}/${reponame}")
 
-#
-# NOTICE:
-#
-# It is possible to build and publish multiple images.
-#
-# 1. create another buildah container
-# 2. add things to it and commit it
-# 3. append the image url to the images array
-#
-
-#
-# Setup CI when pushing to Github. 
-# Warning! docker::// protocol expects lowercase letters (,,)
 if [[ -n "${CI}" ]]; then
-    # Set output value for Github Actions
     printf "images=%s\n" "${images[*],,}" >> "${GITHUB_OUTPUT}"
 else
-    # Just print info for manual push
     printf "Publish the images with:\n\n"
-    for image in "${images[@],,}"; do printf "  buildah push %s docker://%s:%s\n" "${image}" "${image}" "${IMAGETAG:-latest}" ; done
+    for image in "${images[@],,}"; do
+        printf "  buildah push %s docker://%s:%s\n" "${image}" "${image}" "${IMAGETAG:-latest}"
+    done
     printf "\n"
 fi

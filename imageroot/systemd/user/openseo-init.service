@@ -1,0 +1,33 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# One-shot initializer: generates the app secrets on first run, writes the
+# nginx configuration, deploys the Worker code to celld and applies the
+# database migrations. web and crawl-gateway start only after it succeeds.
+#
+
+[Unit]
+Description=OpenSEO initialization
+BindsTo=openseo.service
+PartOf=openseo.service
+After=openseo.service openseo-runtime.service
+Requires=openseo-runtime.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+WorkingDirectory=%S/state
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=900
+ExecStart=/usr/bin/podman run --rm \
+    --pod-id-file %t/openseo.pod-id --replace --name openseo-init \
+    --env-file=%S/state/init.env \
+    --volume openseo-config:/config:z \
+    --volume openseo-web-config:/web-config:z \
+    ${OPEN_SEO_STANDALONE_IMAGE} sh /opt/standalone/init.sh
+SyslogIdentifier=%N
+
+[Install]
+WantedBy=default.target

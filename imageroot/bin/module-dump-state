@@ -1,11 +1,19 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-set -e
+# Stop the app before Restic reads its volumes, so the object storage and the
+# celld database are backed up consistently. bin/module-cleanup-state starts it
+# again after the backup. A marker file survives if the backup is interrupted:
+# the unit stays enabled in default.target, so a reboot starts it again.
 
-echo "Dumping kickstart postgres database"
-podman exec postgresql-app pg_dump -U postgres --format=c  kickstart > kickstart.pg_dump
+set -e
+exec 1>&2
+
+if systemctl --user is-active --quiet openseo.service; then
+    touch .backup-was-active
+    systemctl --user stop openseo.service
+fi

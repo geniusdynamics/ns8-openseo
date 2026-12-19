@@ -1,26 +1,36 @@
 #!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-#
-# Read configuration
-#
+# Return non-secret settings and boolean secret flags. Secrets never leave
+# state/passwords.env.
 
-import os
-import sys
 import json
-import agent
+import subprocess
+import sys
 
-# Prepare return variable
-config = {}
+import openseo_conf as conf
 
-# Read current configuration from the environment file
-config["host"] = os.getenv("TRAEFIK_HOST","")
-config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
-config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
+env = conf.load_environment()
+secrets_map = conf.load_secrets()
+config = conf.public_config(env, secrets_map)
+config["better_auth_url"] = conf.better_auth_url(env.get("TRAEFIK_HOST", ""))
 
-# Dump the configuration to stdout
+try:
+    proc = subprocess.run(
+        ["systemctl", "--user", "is-active", "openseo.service"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=5,
+    )
+    lines = (proc.stdout or "").strip().splitlines()
+    config["service_state"] = lines[0].strip() if lines else "unknown"
+except Exception:
+    config["service_state"] = "unknown"
+config["service_active"] = config["service_state"] == "active"
+
 json.dump(config, fp=sys.stdout)
