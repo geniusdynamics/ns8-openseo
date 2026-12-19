@@ -1,1 +1,37 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Remove the Traefik route and stop the pod. Volumes are kept or removed by
+# the core remove-module action (--no-preserve decides).
+
+import os
+import subprocess
+import sys
+
+import agent
+
+
+def run(cmd):
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if proc.returncode != 0:
+        print(agent.SD_WARNING + "Command failed: %s\n%s" % (" ".join(cmd), proc.stdout), file=sys.stderr)
+    return proc.returncode
+
+
+host = os.environ.get("TRAEFIK_HOST", "")
+traefik_id = agent.resolve_agent_id("traefik@node")
+if host and traefik_id:
+    response = agent.tasks.run(
+        agent_id=traefik_id,
+        action="delete-route",
+        data={"instance": os.environ["MODULE_ID"]},
+    )
+    if response["exit_code"] != 0:
+        print(agent.SD_WARNING + "Cannot delete the Traefik route", file=sys.stderr)
+
+run(["systemctl", "--user", "disable", "openseo.service"])
+run(["systemctl", "--user", "stop", "openseo.service"])

@@ -1,0 +1,33 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# RustFS: the S3-compatible object store celld keeps its state in.
+#
+
+[Unit]
+Description=OpenSEO object storage (RustFS)
+BindsTo=openseo.service
+After=openseo.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/openseo-storage.pid %t/openseo-storage.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/openseo-storage.pid \
+    --cidfile %t/openseo-storage.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openseo.pod-id --replace -d --name openseo-storage \
+    --env-file=%S/state/storage.env \
+    --volume openseo-storage:/data:Z \
+    ${RUSTFS_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/openseo-storage.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/openseo-storage.ctr-id
+PIDFile=%t/openseo-storage.pid
+Type=forking
+SyslogIdentifier=%N
+
+[Install]
+WantedBy=default.target

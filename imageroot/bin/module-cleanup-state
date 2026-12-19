@@ -1,8 +1,16 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-rm -vf kickstart.pg_dump
+# Restart the app after the backup, if module-dump-state stopped it.
+
+set -e
+exec 1>&2
+
+if [ -f .backup-was-active ]; then
+    rm -f .backup-was-active
+    systemctl --user start openseo.service
+fi

@@ -1,35 +1,114 @@
 {
-    "common": {
-        "required": "Obrigatório",
-        "work_in_progress": "Em progresso",
-        "processing": "Procesando..."
-    },
-    "status": {
-        "services": "Serviço | Serviços",
-        "app_instance": "Instância do aplicativo",
-        "title": "Estado"
-    },
-    "error": {
-        "403": "Operation not authorized",
-        "401": "Invalid authentication",
-        "generic_error": "Something went wrong",
-        "error": "Error",
-        "network_timeout": "Network timeout",
-        "404": "Resource not found",
-        "network_error": "Network error",
-        "validation_error": "Validation error"
-    },
-    "about": {
-        "title": "About"
-    },
-    "action": {
-        "list-backup-repositories": "List backup repositories",
-        "list-backups": "List backups"
-    },
-    "task": {
-        "cannot_create_task": "Cannot create task {action}"
-    },
-    "settings": {
-        "title": "Settings"
-    }
+  "common": {
+    "required": "Obrigatório",
+    "work_in_progress": "Em progresso",
+    "processing": "Procesando...",
+    "cancel": "Cancel",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "status": {
+    "services": "Serviço | Serviços",
+    "app_instance": "Instância do aplicativo",
+    "title": "Estado",
+    "web_app": "OpenSEO web app",
+    "not_configured": "Not configured",
+    "open_webapp": "Open OpenSEO",
+    "configure": "Configure",
+    "service_state": "Service state",
+    "auth_mode": "Sign-in mode",
+    "public_url": "Public URL",
+    "no_services": "No services",
+    "app_images": "App image | App images",
+    "no_images": "No images",
+    "name": "Name",
+    "size": "Size",
+    "created": "Created",
+    "app_volumes": "App volume | App volumes",
+    "no_volumes": "No volumes",
+    "mount": "Mount"
+  },
+  "error": {
+    "403": "Operation not authorized",
+    "401": "Invalid authentication",
+    "generic_error": "Something went wrong",
+    "error": "Error",
+    "network_timeout": "Network timeout",
+    "404": "Resource not found",
+    "network_error": "Network error",
+    "validation_error": "Validation error",
+    "cannot_retrieve_module_info": "Cannot retrieve module info",
+    "cannot_retrieve_installed_modules": "Cannot retrieve installed modules",
+    "cannot_retrieve_configuration": "Cannot retrieve configuration"
+  },
+  "about": {
+    "title": "About"
+  },
+  "action": {
+    "list-backup-repositories": "List backup repositories",
+    "list-backups": "List backups",
+    "get-status": "Get status",
+    "get-configuration": "Get configuration",
+    "configure-module": "Configure module",
+    "get-module-info": "Get module info",
+    "get-name": "Get name",
+    "list-installed-modules": "List installed modules"
+  },
+  "task": {
+    "cannot_create_task": "Cannot create task {action}"
+  },
+  "settings": {
+    "title": "Settings",
+    "host": "OpenSEO hostname (FQDN)",
+    "host_helper": "The public address of this installation. It is also the base URL used for sign-in links.",
+    "domain_already_used_in_traefik": "This domain is already used by another application on the node",
+    "host_required": "Enter the hostname",
+    "host_format": "Must be a valid fully qualified domain name",
+    "http_to_https": "Force HTTPS",
+    "auth_mode": "Sign-in",
+    "auth_mode_password": "Email and password accounts (recommended)",
+    "auth_mode_local_noauth": "No sign-in (private networks only)",
+    "invalid_auth_mode": "Choose a supported sign-in mode",
+    "local_noauth_title": "No sign-in mode",
+    "local_noauth_description": "Everyone who can reach this address gets full administrator access. Use it only on a private network or behind your own authenticating proxy.",
+    "credentials_section": "SEO and AI providers",
+    "credentials_section_description": "Credentials are stored in a 0600 file on the node, never in Redis, and are only reported here as saved/not saved. Leave a field empty to keep the saved value.",
+    "dataforseo_api_key": "DataForSEO API key",
+    "dataforseo_api_key_helper": "Base64 of your DataForSEO login:password (not the dashboard API key): printf 'email:password' | base64. Required for keyword, backlink, rank and audit data.",
+    "treg_api_token": "treg.to API token (alternative to DataForSEO)",
+    "treg_api_token_helper": "Buy DataForSEO calls per use through treg.to instead of owning a DataForSEO account.",
+    "openrouter_api_key": "OpenRouter API key",
+    "openrouter_api_key_helper": "Optional: website research and AI prompt suggestions.",
+    "google_client_secret": "Google client secret",
+    "google_client_secret_helper": "Optional: Search Console and Analytics linking. Requires the client ID below.",
+    "context_api_key": "Context API key",
+    "context_api_key_helper": "Optional: JavaScript rendering for site audits and web research.",
+    "google_maps_api_key": "Google Maps API key",
+    "google_maps_api_key_helper": "Optional: map for Local SEO.",
+    "crawler_access_secret": "Crawler access secret",
+    "crawler_access_secret_helper": "Optional: at least 32 random characters. Encrypts saved Shopify crawler signatures.",
+    "cloro_api_key": "Cloro API key",
+    "cloro_api_key_helper": "Optional: Google organic SERP data (set the SERP provider to cloro).",
+    "google_client_id": "Google client ID",
+    "google_client_id_helper": "Optional: pairs with the Google client secret.",
+    "openrouter_base_url": "OpenRouter base URL",
+    "openrouter_model": "OpenRouter model",
+    "serp_provider": "SERP provider",
+    "serp_provider_helper": "Optional: for example cloro, when a Cloro API key is set.",
+    "invalid_url": "Enter a valid http(s) URL",
+    "invalid_model": "The model name is too long",
+    "invalid_serp_provider": "Use lowercase letters, digits, dashes or underscores",
+    "saved_placeholder": "Saved - leave empty to keep",
+    "clear_saved_value": "Remove the saved value",
+    "crawler_access_secret_too_short": "Use at least 32 characters",
+    "google_client_secret_required": "Enter the Google client secret or clear the client ID",
+    "google_client_id_required": "Enter the Google client ID or remove the saved secret",
+    "save": "Save",
+    "configured_title": "OpenSEO is configured",
+    "configured_active": "{host} is running.",
+    "configured_inactive": "The service is not active ({state}). Check the logs from the Status page.",
+    "configuring": "Configuring OpenSEO",
+    "instance_configuration": "Configure OpenSEO",
+    "validation_error_title": "Fix the highlighted fields"
+  }
 }

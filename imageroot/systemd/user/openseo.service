@@ -1,0 +1,39 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Pod of the OpenSEO module: storage, runtime, init, crawl-gateway and web.
+# Only the nginx port (80) is published on the node loopback and reached by
+# Traefik through TCP_PORT.
+#
+
+[Unit]
+Description=OpenSEO pod
+Requires=openseo-web.service
+Before=openseo-web.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+Restart=always
+TimeoutStopSec=70
+# storage, runtime and crawl-gateway are container names used by the upstream
+# configuration; the pod shares one network namespace so they resolve to
+# loopback.
+ExecStartPre=/bin/rm -f %t/openseo.pid %t/openseo.pod-id
+ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/openseo.pid \
+    --pod-id-file %t/openseo.pod-id \
+    --name openseo \
+    --publish 127.0.0.1:${TCP_PORT}:80 \
+    --add-host storage:127.0.0.1 \
+    --add-host runtime:127.0.0.1 \
+    --add-host crawl-gateway:127.0.0.1 \
+    --replace
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/openseo.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/openseo.pod-id -t 60
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/openseo.pod-id
+PIDFile=%t/openseo.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

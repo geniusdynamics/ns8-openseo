@@ -1,17 +1,21 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
+
 set -e
-
-# Redirect any output to the journal (stderr)
 exec 1>&2
+umask 077
 
-# If the control reaches this step, the service can be enabled and started
+# The container env files hold credentials and must exist before Podman reads
+# them with --env-file (a missing file makes the unit fail immediately).
+python3 "${AGENT_INSTALL_DIR}/bin/render-config" >/dev/null
 
-touch smarthost.env
-
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+systemctl --user daemon-reload
+systemctl --user enable openseo.service
+systemctl --user reset-failed openseo.service >/dev/null 2>&1 || true
+# --no-block: a slow first start (migrations) or a temporary registry problem
+# must not abort the configuration action; systemd keeps retrying.
+systemctl --user --no-block restart openseo.service

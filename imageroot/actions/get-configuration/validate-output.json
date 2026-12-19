@@ -1,36 +1,75 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
+    "title": "Get openseo settings",
+    "$id": "http://nethserver.org/json-schema/task/output/openseo/get-configuration",
+    "description": "Non-secret configuration and secret flags of ns8-openseo",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "seo.example.org",
+            "lets_encrypt": true,
             "http2https": true,
-            "lets_encrypt": true
+            "auth_mode": "password",
+            "google_client_id": "",
+            "openrouter_base_url": "",
+            "openrouter_model": "",
+            "serp_provider": "",
+            "configured": true,
+            "has_dataforseo_api_key": true,
+            "has_treg_api_token": false,
+            "has_openrouter_api_key": false,
+            "has_google_client_secret": false,
+            "has_context_api_key": false,
+            "has_google_maps_api_key": false,
+            "has_crawler_access_secret": false,
+            "has_cloro_api_key": false,
+            "better_auth_url": "https://seo.example.org",
+            "service_state": "active",
+            "service_active": true
         }
     ],
     "type": "object",
     "required": [
         "host",
+        "lets_encrypt",
         "http2https",
-        "lets_encrypt"
+        "auth_mode",
+        "google_client_id",
+        "openrouter_base_url",
+        "openrouter_model",
+        "serp_provider",
+        "configured",
+        "has_dataforseo_api_key",
+        "has_treg_api_token",
+        "has_openrouter_api_key",
+        "has_google_client_secret",
+        "has_context_api_key",
+        "has_google_maps_api_key",
+        "has_crawler_access_secret",
+        "has_cloro_api_key",
+        "better_auth_url",
+        "service_state",
+        "service_active"
     ],
     "properties": {
-        "host": {
-            "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "idn-hostname"
-        },
-        "lets_encrypt": {
-            "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
-        },
-        "http2https": {
-            "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
-        }
+        "host": { "type": "string" },
+        "lets_encrypt": { "type": "boolean" },
+        "http2https": { "type": "boolean" },
+        "auth_mode": { "type": "string", "enum": ["password", "local_noauth"] },
+        "google_client_id": { "type": "string" },
+        "openrouter_base_url": { "type": "string" },
+        "openrouter_model": { "type": "string" },
+        "serp_provider": { "type": "string" },
+        "configured": { "type": "boolean" },
+        "has_dataforseo_api_key": { "type": "boolean" },
+        "has_treg_api_token": { "type": "boolean" },
+        "has_openrouter_api_key": { "type": "boolean" },
+        "has_google_client_secret": { "type": "boolean" },
+        "has_context_api_key": { "type": "boolean" },
+        "has_google_maps_api_key": { "type": "boolean" },
+        "has_crawler_access_secret": { "type": "boolean" },
+        "has_cloro_api_key": { "type": "boolean" },
+        "better_auth_url": { "type": "string" },
+        "service_state": { "type": "string" },
+        "service_active": { "type": "boolean" }
     }
 }

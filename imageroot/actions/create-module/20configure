@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Create the 0600 secrets file with the object-storage credentials. They are
+# generated once and preserved by every later configure-module.
+
+import json
+import sys
+
+import agent
+import openseo_conf as conf
+
+_ = json.load(sys.stdin)
+conf.ensure_secrets_file()
+secrets_map = conf.load_secrets()
+if conf.ensure_storage_keys(secrets_map):
+    conf.write_envfile(conf.state_dir() / "passwords.env", secrets_map)
+    print(agent.SD_INFO + "Generated the OpenSEO storage credentials", file=sys.stderr)

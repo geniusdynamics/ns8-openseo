@@ -1,1 +1,28 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Publish the Traefik route to the pod's nginx port after the settings were
+# validated and saved by 10configure.
+
+import os
+import sys
+
+import agent
+
+host = os.environ.get("TRAEFIK_HOST", "")
+if not host:
+    sys.exit(0)
+
+agent.set_route({
+    "instance": os.environ["MODULE_ID"],
+    "url": "http://127.0.0.1:" + os.environ["TCP_PORT"],
+    "host": host,
+    "http2https": os.environ.get("TRAEFIK_HTTP2HTTPS", "True") == "True",
+    "lets_encrypt": os.environ.get("TRAEFIK_LETS_ENCRYPT", "False") == "True",
+    "lets_encrypt_check": True,
+    "lets_encrypt_cleanup": True,
+})
