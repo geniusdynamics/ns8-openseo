@@ -181,6 +181,40 @@ class ContainerEnvTests(unittest.TestCase):
             self.assertIn("s3cr3t", (base / "storage.env").read_text())
             self.assertIn("AUTH_MODE=local_noauth", (base / "init.env").read_text())
 
+# User-facing provider variables of every-app/open-seo compose.yaml and
+# deploy/standalone/compose.yaml. AUTH_MODE, host and Traefik settings are
+# handled by the dedicated form fields, while STORAGE_*/RUSTFS_*/AWS_*/CELLD_*/
+# S3_ENDPOINT/PORT/BETTER_AUTH_* are generated or fixed by the module.
+UPSTREAM_PROVIDER_SECRETS = {
+    "dataforseo_api_key",
+    "treg_api_token",
+    "cloro_api_key",
+    "openrouter_api_key",
+    "google_client_secret",
+    "google_maps_api_key",
+    "context_api_key",
+    "crawler_access_secret",
+}
+UPSTREAM_PROVIDER_TEXT = {
+    "serp_provider",
+    "openrouter_base_url",
+    "openrouter_model",
+    "google_client_id",
+}
+
+
+class UpstreamSettingsCoverageTests(unittest.TestCase):
+    def test_settings_page_lists_every_upstream_provider_option(self):
+        page = (ROOT / "ui" / "src" / "views" / "Settings.vue").read_text()
+        for key in sorted(UPSTREAM_PROVIDER_SECRETS | UPSTREAM_PROVIDER_TEXT):
+            self.assertIn('key: "%s"' % key, page, "Settings.vue is missing %s" % key)
+
+    def test_every_upstream_provider_secret_is_wired_in_the_backend(self):
+        self.assertEqual(set(conf.SECRET_ENV_NAMES), UPSTREAM_PROVIDER_SECRETS)
+        for key in UPSTREAM_PROVIDER_TEXT - {"google_client_id"}:
+            self.assertIn(key.upper(), conf.ENV_DEFAULTS)
+        self.assertIn("GOOGLE_CLIENT_ID", conf.ENV_DEFAULTS)
+
 
 if __name__ == "__main__":
     unittest.main()
