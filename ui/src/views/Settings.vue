@@ -69,7 +69,7 @@
               <template slot="text-right">{{ $t("common.enabled") }}</template>
             </NsToggle>
 
-            <div class="radio-group-wrapper mg-bottom-md">
+            <div class="radio-group-wrapper mg-bottom-lg">
               <label class="bx--label">{{ $t("settings.auth_mode") }}</label>
               <cv-radio-group :vertical="true">
                 <cv-radio-button
@@ -99,73 +99,67 @@
               />
             </div>
 
-            <h4 class="mg-bottom-sm">
-              {{ $t("settings.credentials_section") }}
-            </h4>
-            <p class="mg-bottom-md section-description">
-              {{ $t("settings.credentials_section_description") }}
-            </p>
+            <NsInlineNotification
+              kind="info"
+              :title="$t('settings.providers_title')"
+              :description="$t('settings.providers_description')"
+              :showCloseButton="false"
+              class="mg-bottom-lg"
+            />
 
             <div
-              v-for="field in secretFields"
-              :key="field.key"
-              class="secret-field"
+              v-for="group in configGroups"
+              :key="group.title"
+              class="config-group"
             >
-              <NsTextInput
-                :label="$t(field.label)"
-                type="password"
-                :placeholder="
-                  savedSecrets[field.key]
-                    ? $t('settings.saved_placeholder')
-                    : field.placeholder
-                "
-                v-model.trim="secrets[field.key]"
-                :helper-text="$t(field.helper)"
-                :invalid-message="error[field.key]"
-                :disabled="isFormDisabled"
-                :ref="field.key"
-              />
-              <NsCheckbox
-                v-if="savedSecrets[field.key]"
-                :label="$t('settings.clear_saved_value')"
-                v-model="clear_secrets"
-                :value="field.key"
-                :disabled="isFormDisabled"
-              />
+              <h4 class="mg-bottom-sm">{{ $t(group.title) }}</h4>
+              <p
+                v-if="group.description"
+                class="section-description mg-bottom-md"
+              >
+                {{ $t(group.description) }}
+              </p>
+              <template v-for="field in group.fields">
+                <div
+                  v-if="field.kind === 'secret'"
+                  :key="field.key"
+                  class="secret-field"
+                >
+                  <NsTextInput
+                    :label="$t(field.label)"
+                    type="password"
+                    :placeholder="
+                      savedSecrets[field.key]
+                        ? $t('settings.saved_placeholder')
+                        : field.placeholder || ''
+                    "
+                    :value="secrets[field.key]"
+                    @input="setSecret(field.key, $event)"
+                    :helper-text="$t(field.helper)"
+                    :invalid-message="error[field.key]"
+                    :disabled="isFormDisabled"
+                  />
+                  <NsCheckbox
+                    v-if="savedSecrets[field.key]"
+                    :label="$t('settings.clear_saved_value')"
+                    v-model="clear_secrets"
+                    :value="field.key"
+                    :disabled="isFormDisabled"
+                  />
+                </div>
+                <NsTextInput
+                  v-else
+                  :key="field.key"
+                  :label="$t(field.label)"
+                  :placeholder="field.placeholder || ''"
+                  :value="values[field.key]"
+                  @input="setValue(field.key, $event)"
+                  :helper-text="field.helper ? $t(field.helper) : ''"
+                  :invalid-message="error[field.key]"
+                  :disabled="isFormDisabled"
+                />
+              </template>
             </div>
-
-            <NsTextInput
-              :label="$t('settings.google_client_id')"
-              v-model.trim="google_client_id"
-              :helper-text="$t('settings.google_client_id_helper')"
-              :invalid-message="error.google_client_id"
-              :disabled="isFormDisabled"
-              ref="google_client_id"
-            />
-            <NsTextInput
-              :label="$t('settings.openrouter_base_url')"
-              placeholder="https://openrouter.ai/api/v1"
-              v-model.trim="openrouter_base_url"
-              :invalid-message="error.openrouter_base_url"
-              :disabled="isFormDisabled"
-              ref="openrouter_base_url"
-            />
-            <NsTextInput
-              :label="$t('settings.openrouter_model')"
-              v-model.trim="openrouter_model"
-              :invalid-message="error.openrouter_model"
-              :disabled="isFormDisabled"
-              ref="openrouter_model"
-            />
-            <NsTextInput
-              :label="$t('settings.serp_provider')"
-              placeholder="cloro"
-              v-model.trim="serp_provider"
-              :helper-text="$t('settings.serp_provider_helper')"
-              :invalid-message="error.serp_provider"
-              :disabled="isFormDisabled"
-              ref="serp_provider"
-            />
 
             <cv-row v-if="error.configureModule">
               <cv-column>
@@ -221,56 +215,115 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 
-const SECRET_FIELDS = [
+// Every user-facing variable of the upstream compose files is listed here.
+// Internal values (STORAGE_*/RUSTFS_*/AWS_*/CELLD_*/S3_ENDPOINT/PORT/RUST_LOG)
+// are generated or fixed by the module, and BETTER_AUTH_SECRET/BETTER_AUTH_URL
+// are generated by the init container from the hostname.
+const CONFIG_GROUPS = [
   {
-    key: "dataforseo_api_key",
-    label: "settings.dataforseo_api_key",
-    helper: "settings.dataforseo_api_key_helper",
-    placeholder: "",
+    title: "settings.group_seo_data",
+    description: "settings.group_seo_data_description",
+    fields: [
+      {
+        key: "dataforseo_api_key",
+        kind: "secret",
+        label: "settings.dataforseo_api_key",
+        helper: "settings.dataforseo_api_key_helper",
+      },
+      {
+        key: "treg_api_token",
+        kind: "secret",
+        label: "settings.treg_api_token",
+        helper: "settings.treg_api_token_helper",
+      },
+      {
+        key: "cloro_api_key",
+        kind: "secret",
+        label: "settings.cloro_api_key",
+        helper: "settings.cloro_api_key_helper",
+      },
+      {
+        key: "serp_provider",
+        kind: "text",
+        label: "settings.serp_provider",
+        placeholder: "cloro",
+        helper: "settings.serp_provider_helper",
+      },
+    ],
   },
   {
-    key: "treg_api_token",
-    label: "settings.treg_api_token",
-    helper: "settings.treg_api_token_helper",
-    placeholder: "",
+    title: "settings.group_ai",
+    description: "settings.group_ai_description",
+    fields: [
+      {
+        key: "openrouter_api_key",
+        kind: "secret",
+        label: "settings.openrouter_api_key",
+        helper: "settings.openrouter_api_key_helper",
+      },
+      {
+        key: "openrouter_base_url",
+        kind: "text",
+        label: "settings.openrouter_base_url",
+        placeholder: "https://openrouter.ai/api/v1",
+      },
+      {
+        key: "openrouter_model",
+        kind: "text",
+        label: "settings.openrouter_model",
+      },
+    ],
   },
   {
-    key: "openrouter_api_key",
-    label: "settings.openrouter_api_key",
-    helper: "settings.openrouter_api_key_helper",
-    placeholder: "",
+    title: "settings.group_google",
+    description: "settings.group_google_description",
+    fields: [
+      {
+        key: "google_client_id",
+        kind: "text",
+        label: "settings.google_client_id",
+        helper: "settings.google_client_id_helper",
+      },
+      {
+        key: "google_client_secret",
+        kind: "secret",
+        label: "settings.google_client_secret",
+        helper: "settings.google_client_secret_helper",
+      },
+      {
+        key: "google_maps_api_key",
+        kind: "secret",
+        label: "settings.google_maps_api_key",
+        helper: "settings.google_maps_api_key_helper",
+      },
+    ],
   },
   {
-    key: "google_client_secret",
-    label: "settings.google_client_secret",
-    helper: "settings.google_client_secret_helper",
-    placeholder: "",
-  },
-  {
-    key: "context_api_key",
-    label: "settings.context_api_key",
-    helper: "settings.context_api_key_helper",
-    placeholder: "",
-  },
-  {
-    key: "google_maps_api_key",
-    label: "settings.google_maps_api_key",
-    helper: "settings.google_maps_api_key_helper",
-    placeholder: "",
-  },
-  {
-    key: "crawler_access_secret",
-    label: "settings.crawler_access_secret",
-    helper: "settings.crawler_access_secret_helper",
-    placeholder: "",
-  },
-  {
-    key: "cloro_api_key",
-    label: "settings.cloro_api_key",
-    helper: "settings.cloro_api_key_helper",
-    placeholder: "",
+    title: "settings.group_rendering",
+    description: "settings.group_rendering_description",
+    fields: [
+      {
+        key: "context_api_key",
+        kind: "secret",
+        label: "settings.context_api_key",
+        helper: "settings.context_api_key_helper",
+      },
+      {
+        key: "crawler_access_secret",
+        kind: "secret",
+        label: "settings.crawler_access_secret",
+        helper: "settings.crawler_access_secret_helper",
+      },
+    ],
   },
 ];
+
+const ALL_FIELDS = CONFIG_GROUPS.reduce(
+  (all, group) => all.concat(group.fields),
+  []
+);
+const SECRET_FIELDS = ALL_FIELDS.filter((field) => field.kind === "secret");
+const TEXT_FIELDS = ALL_FIELDS.filter((field) => field.kind === "text");
 
 function emptySecrets() {
   const secrets = {};
@@ -280,12 +333,28 @@ function emptySecrets() {
   return secrets;
 }
 
+function emptyValues() {
+  const values = {};
+  for (const field of TEXT_FIELDS) {
+    values[field.key] = "";
+  }
+  return values;
+}
+
 function emptySavedSecrets() {
   const saved = {};
   for (const field of SECRET_FIELDS) {
     saved[field.key] = false;
   }
   return saved;
+}
+
+function emptyErrors() {
+  const errors = { host: "", auth_mode: "", configureModule: "" };
+  for (const field of ALL_FIELDS) {
+    errors[field.key] = "";
+  }
+  return errors;
 }
 
 export default {
@@ -308,12 +377,9 @@ export default {
       lets_encrypt: false,
       http2https: true,
       auth_mode: "password",
-      google_client_id: "",
-      openrouter_base_url: "",
-      openrouter_model: "",
-      serp_provider: "",
-      secretFields: SECRET_FIELDS,
+      configGroups: CONFIG_GROUPS,
       secrets: emptySecrets(),
+      values: emptyValues(),
       savedSecrets: emptySavedSecrets(),
       clear_secrets: [],
       configured: false,
@@ -326,21 +392,7 @@ export default {
       },
       error: {
         getConfiguration: "",
-        configureModule: "",
-        host: "",
-        auth_mode: "",
-        google_client_id: "",
-        google_client_secret: "",
-        openrouter_base_url: "",
-        openrouter_model: "",
-        serp_provider: "",
-        dataforseo_api_key: "",
-        treg_api_token: "",
-        openrouter_api_key: "",
-        context_api_key: "",
-        google_maps_api_key: "",
-        crawler_access_secret: "",
-        cloro_api_key: "",
+        ...emptyErrors(),
       },
     };
   },
@@ -372,6 +424,12 @@ export default {
     next();
   },
   methods: {
+    setSecret(key, value) {
+      this.secrets[key] = value;
+    },
+    setValue(key, value) {
+      this.values[key] = value;
+    },
     async getConfiguration() {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
@@ -412,10 +470,11 @@ export default {
       this.lets_encrypt = Boolean(config.lets_encrypt);
       this.http2https = config.http2https !== false;
       this.auth_mode = config.auth_mode || "password";
-      this.google_client_id = config.google_client_id || "";
-      this.openrouter_base_url = config.openrouter_base_url || "";
-      this.openrouter_model = config.openrouter_model || "";
-      this.serp_provider = config.serp_provider || "";
+      const values = emptyValues();
+      for (const field of TEXT_FIELDS) {
+        values[field.key] = config[field.key] || "";
+      }
+      this.values = values;
       const saved = emptySavedSecrets();
       for (const field of SECRET_FIELDS) {
         saved[field.key] = Boolean(config["has_" + field.key]);
@@ -429,6 +488,12 @@ export default {
       this.loading.getConfiguration = false;
       this.focusElement("host");
     },
+    googleSecretAvailable() {
+      const saved =
+        this.savedSecrets.google_client_secret &&
+        !this.clear_secrets.includes("google_client_secret");
+      return Boolean(saved || (this.secrets.google_client_secret || "").trim());
+    },
     validateConfigureModule() {
       this.clearErrors(this);
       this.validationErrorDetails = [];
@@ -438,9 +503,6 @@ export default {
         this.focusElement("host");
         ok = false;
       }
-      if (this.auth_mode === "local_noauth" && !this.http2https) {
-        // Not fatal: the app still runs, but warn through the helper text.
-      }
       const crawler = (this.secrets.crawler_access_secret || "").trim();
       if (crawler && crawler.length < 32) {
         this.error.crawler_access_secret = this.$t(
@@ -448,16 +510,14 @@ export default {
         );
         ok = false;
       }
-      const hasGoogleSecret =
-        this.savedSecrets.google_client_secret ||
-        Boolean((this.secrets.google_client_secret || "").trim());
-      if (this.google_client_id && !hasGoogleSecret) {
+      const hasGoogleSecret = this.googleSecretAvailable();
+      if (this.values.google_client_id && !hasGoogleSecret) {
         this.error.google_client_secret = this.$t(
           "settings.google_client_secret_required"
         );
         ok = false;
       }
-      if (hasGoogleSecret && !this.google_client_id) {
+      if (hasGoogleSecret && !this.values.google_client_id) {
         this.error.google_client_id = this.$t(
           "settings.google_client_id_required"
         );
@@ -471,27 +531,19 @@ export default {
         lets_encrypt: this.lets_encrypt,
         http2https: this.http2https,
         auth_mode: this.auth_mode,
-        google_client_id: this.google_client_id.trim(),
-        openrouter_base_url: this.openrouter_base_url.trim(),
-        openrouter_model: this.openrouter_model.trim(),
-        serp_provider: this.serp_provider.trim(),
         clear_secrets: this.clear_secrets,
+        ...this.values,
         ...this.secrets,
       };
     },
     configureModuleValidationFailed(validationErrors) {
       this.loading.configureModule = false;
-      let focused = false;
       for (const verr of validationErrors || []) {
         const param = verr.parameter || "configureModule";
         if (param in this.error) {
           this.error[param] = this.$t("settings." + verr.error);
-          if (!focused) {
-            const ref = this.$refs[param];
-            if (ref) {
-              this.focusElement(param);
-              focused = true;
-            }
+          if (param === "host") {
+            this.focusElement("host");
           }
         } else {
           this.error.configureModule = this.$t("settings." + verr.error);
@@ -565,6 +617,9 @@ export default {
 }
 .radio-group-wrapper {
   margin-top: $spacing-05;
+}
+.config-group {
+  margin-bottom: $spacing-08;
 }
 .secret-field {
   margin-bottom: $spacing-05;
